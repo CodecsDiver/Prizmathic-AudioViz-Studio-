@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Prismatic icon: a warm glass prism splitting light -->
+  <defs>
+    <linearGradient id="backdrop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dab39a"/>
+      <stop offset="0.5" stop-color="#ab7f86"/>
+      <stop offset="1" stop-color="#65506a"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#backdrop)"/>
+  <path d="M10 70 L50 62" stroke="#fff1e9" stroke-width="4" stroke-linecap="round"/>
+  <path d="M74 60 L120 40" stroke="#ff8a65" stroke-width="5" stroke-linecap="round"/>
+  <path d="M75 64 L120 58" stroke="#ffc46b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M75 68 L120 76" stroke="#7fe0b8" stroke-width="5" stroke-linecap="round"/>
+  <path d="M74 72 L120 94" stroke="#8fb6ff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M64 26 L96 92 L32 92 Z" fill="#ffffff" fill-opacity="0.28" stroke="#fff1e9" stroke-width="3" stroke-linejoin="round"/>
+</svg>
