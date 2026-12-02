@@ -201,6 +201,10 @@ ApplicationWindow {
         id: glassButton
         property bool accent: false
         property int fontSize: 13
+        property string tip: ""          // shown when you hover
+        ToolTip.visible: hovered && tip !== ""
+        ToolTip.text: tip
+        ToolTip.delay: 450
         implicitHeight: 34
         leftPadding: 14
         rightPadding: 14
@@ -227,6 +231,11 @@ ApplicationWindow {
     // Thin slider with an accent-colored fill
     component ThemedSlider: Slider {
         id: themedSlider
+        property string tip: ""          // shown when you hover (hidden while dragging)
+        hoverEnabled: true
+        ToolTip.visible: hovered && tip !== "" && !pressed
+        ToolTip.text: tip
+        ToolTip.delay: 450
         background: Rectangle {
             x: themedSlider.leftPadding
             y: themedSlider.topPadding + themedSlider.availableHeight / 2 - height / 2
@@ -256,6 +265,11 @@ ApplicationWindow {
 
     // Text input that matches the theme
     component ThemedField: TextField {
+        property string tip: ""          // shown when you hover
+        hoverEnabled: true
+        ToolTip.visible: hovered && tip !== "" && !activeFocus
+        ToolTip.text: tip
+        ToolTip.delay: 450
         color: window.theme.textPrimary
         selectByMouse: true
         font.pixelSize: 13
@@ -265,6 +279,37 @@ ApplicationWindow {
             border.width: 1
             border.color: parent.activeFocus ? window.theme.accent : window.theme.glassBorder
         }
+    }
+
+    // Dropdown whose list opens as wide as its longest entry, so names are never cut off
+    component ThemedCombo: ComboBox {
+        id: themedCombo
+        property string tip: ""          // shown when you hover
+        hoverEnabled: true
+        ToolTip.visible: hovered && tip !== "" && !popup.visible
+        ToolTip.text: tip
+        ToolTip.delay: 450
+        TextMetrics {
+            id: entryMetrics
+            font: themedCombo.font
+        }
+        // Width of the longest entry, measured again whenever the list changes
+        property real widestEntryWidth: 0
+        function measureEntries() {
+            let widest = 0
+            for (let entryIndex = 0; entryIndex < count; entryIndex++) {
+                entryMetrics.text = textAt(entryIndex)
+                widest = Math.max(widest, entryMetrics.advanceWidth)
+            }
+            widestEntryWidth = widest
+        }
+        onCountChanged: measureEntries()
+        onModelChanged: measureEntries()
+        Component.onCompleted: measureEntries()
+        popup.onAboutToShow: measureEntries()   // labels can change without the count changing
+        popup.width: Math.max(width, Math.min(window.width - 32, widestEntryWidth + 56))
+        popup.leftMargin: 12      // keep the list inside the window
+        popup.rightMargin: 12
     }
 
     component PanelTitle: Label {
@@ -305,6 +350,7 @@ ApplicationWindow {
                         : "\"" + bridge.songName + "\" isn't baked yet, so the visuals are NOT following the music."
             }
             GlassButton {
+                tip: "Analyse this song so the visuals follow it"
                 visible: !unbakedBanner.bakeStatus.startsWith("Baking")
                 text: "Bake now"
                 accent: true
@@ -733,6 +779,7 @@ ApplicationWindow {
                 spacing: 6
                 PanelTitle { text: "Looks" }
                 ThemedField {
+                    tip: "Name for the look you're about to save (same name = update it)"
                     id: lookNameField
                     Layout.preferredWidth: 130
                     placeholderText: "Name (e.g. Drop)"
@@ -777,6 +824,9 @@ ApplicationWindow {
                             onClicked: bridge.applyLook(parent.modelData.name)
                         }
                         ToolButton {
+                            ToolTip.visible: hovered
+                            ToolTip.text: "Delete this look (markers that use it go too)"
+                            ToolTip.delay: 450
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             width: 26
@@ -815,7 +865,8 @@ ApplicationWindow {
                 SoftLabel { id: dropResult; text: "" }
                 Item { Layout.fillWidth: true }
                 // The selected marker: its look, transition, and length
-                ComboBox {
+                ThemedCombo {
+                    tip: "Which look this marker switches to"
                     visible: looksTimeline.selectedMarker >= 0 && looksTimeline.selectedMarker < bridge.timelineMarkers.length
                     Layout.preferredWidth: 120
                     model: bridge.looksList.map(look => look.name)
@@ -830,6 +881,9 @@ ApplicationWindow {
                     onClicked: bridge.cycleMarkerTransition(looksTimeline.selectedMarker)
                 }
                 SpinBox {
+                    ToolTip.visible: hovered
+                    ToolTip.text: "How long the transition into this look takes"
+                    ToolTip.delay: 450
                     visible: looksTimeline.selectedMarker >= 0 && looksTimeline.selectedMarker < bridge.timelineMarkers.length
                     from: 5
                     to: 800
@@ -840,6 +894,9 @@ ApplicationWindow {
                     onValueModified: bridge.setMarkerLength(looksTimeline.selectedMarker, value / 100)
                 }
                 ToolButton {
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Delete this marker"
+                    ToolTip.delay: 450
                     visible: looksTimeline.selectedMarker >= 0 && looksTimeline.selectedMarker < bridge.timelineMarkers.length
                     text: "×"
                     onClicked: { bridge.removeMarker(looksTimeline.selectedMarker); looksTimeline.selectedMarker = -1 }
@@ -855,6 +912,10 @@ ApplicationWindow {
                 border.color: window.theme.glassBorder
                 // Click empty track to move the playhead there
                 MouseArea {
+                    hoverEnabled: true
+                    ToolTip.visible: containsMouse
+                    ToolTip.text: "Click to move the playhead here"
+                    ToolTip.delay: 450
                     anchors.fill: parent
                     onClicked: (mouse) => bridge.seek(mouse.x / width * looksTimeline.songLength)
                 }
@@ -897,6 +958,10 @@ ApplicationWindow {
                             font.pixelSize: 11
                         }
                         MouseArea {
+                            hoverEnabled: true
+                            ToolTip.visible: containsMouse
+                            ToolTip.text: "Click to edit this marker, drag to move it (snaps to the beat)"
+                            ToolTip.delay: 450
                             anchors.fill: parent
                             drag.target: markerItem
                             drag.axis: Drag.XAxis
@@ -924,6 +989,23 @@ ApplicationWindow {
             }
         }
     }
+
+
+    // Hover help for Studio settings, by setting name
+    readonly property var settingHelp: ({
+        X: "Left / right position", Y: "Up / down position", SIZE: "How big it is", THICKNESS: "Line thickness",
+        ROTATION: "Turn it", SPIN: "Keeps it spinning (negative spins the other way)", ANIMATION_SCALE: "Speeds up or slows down this layer's own motion",
+        HUE: "Color", SATURATION: "How colorful (0 is gray)", BRIGHTNESS: "How bright",
+        HUE_2: "End color of the fade", SATURATION_2: "How colorful the end color is", BRIGHTNESS_2: "How bright the end color is",
+        OPACITY: "How see-through (0 is invisible)", SIDES: "Number of sides", POINTS: "Number of points", INNER: "How deep the star's points cut in",
+        AMPLITUDE: "How tall the waves are", FREQUENCY: "How many waves fit across", WAVE_SPEED: "How fast the waves travel",
+        BAR_COUNT: "How many bars", BAR_HEIGHT: "How tall the bars can get", LETTER_SPACING: "Space between letters", HEIGHT: "How tall it is",
+        COUNT: "How many particles", SPEED: "How fast particles shoot out", SPREAD: "How wide the fountain fans out",
+        GRAVITY: "Pulls particles down (negative floats them up)", PARTICLE_SIZE: "Size of each particle", LIFETIME: "How long each particle lives",
+        BLUR: "Soft blur", GLOW: "Glow around it", WAVE: "Wavy distortion", RIPPLE: "Ripples from the middle", CHROMA: "Splits the colors apart",
+        KALEIDOSCOPE: "Mirrors it into a six-way kaleidoscope", HUE_SHIFT: "Cycles the colors", PIXELATE: "Chunky pixels",
+        SHAKE: "Camera shake on the whole picture", ZOOM: "Zoom punch on the whole picture", FLASH: "White flash over everything"
+    })
 
     // ---------- File browsers and the color picker ----------
     FileDialog {
@@ -1072,7 +1154,8 @@ ApplicationWindow {
                     text: bridge.canvasWidth + " × " + bridge.canvasHeight + " (" + bridge.canvasAspect + ", your Studio canvas)"
                 }
                 SoftLabel { text: "Frame rate" }
-                ComboBox {
+                ThemedCombo {
+                    tip: "60 fps is smoother; 30 fps exports faster and smaller"
                     id: exportRateChoice
                     Layout.fillWidth: true
                     enabled: !bridge.exporting
@@ -1080,6 +1163,7 @@ ApplicationWindow {
                 }
                 SoftLabel { text: "Length (seconds)" }
                 ThemedField {
+                    tip: "How many seconds to export, from the start of the song"
                     id: exportLengthField
                     Layout.fillWidth: true
                     enabled: !bridge.exporting
@@ -1089,12 +1173,14 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     ThemedField {
+                        tip: "Where the video gets saved"
                         id: exportPathField
                         Layout.fillWidth: true
                         enabled: !bridge.exporting
                         font.pixelSize: 11
                     }
                     GlassButton {
+                        tip: "Pick where to save the video"
                         text: "Choose…"
                         enabled: !bridge.exporting
                         onClicked: exportSaveDialog.open()
@@ -1115,10 +1201,12 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
                 GlassButton {
+                    tip: bridge.exporting ? "Stop the export (the unfinished video is thrown away)" : "Close this window"
                     text: bridge.exporting ? "Cancel export" : "Close"
                     onClicked: bridge.exporting ? bridge.cancelExport() : exportPopup.close()
                 }
                 GlassButton {
+                    tip: "Start rendering. Keep your computer awake until it says Saved"
                     text: "Export"
                     accent: true
                     enabled: !bridge.exporting && exportPathField.text !== "" && bridge.visualizerName !== ""
@@ -1227,6 +1315,7 @@ ApplicationWindow {
             Repeater {
                 model: ["Visualizer", "Studio", "Audio Visualizer Editor", "Theme"]
                 delegate: GlassButton {
+                    tip: ({ "Visualizer": "Run visualizers and adjust their sliders", "Studio": "Add shapes, text, images, effects, looks, and the timeline", "Audio Visualizer Editor": "Songs, baking, the frequency wheel, and routing the music to settings", "Theme": "Recolor the app" })[modelData] || ""
                     required property string modelData
                     required property int index
                     text: modelData
@@ -1237,6 +1326,7 @@ ApplicationWindow {
             }
             // Opens and closes the code sidebar
             GlassButton {
+                tip: "Show or hide the code editor"
                 Layout.leftMargin: 10
                 text: window.codeSidebarOpen ? "Close code" : "</> Code"
                 checkable: true
@@ -1310,6 +1400,9 @@ ApplicationWindow {
                                         font.pixelSize: 13
                                     }
                                     MouseArea {
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.text: "Run this visualizer"
+                                        ToolTip.delay: 450
                                         id: entryMouse
                                         anchors.fill: parent
                                         hoverEnabled: true
@@ -1317,6 +1410,9 @@ ApplicationWindow {
                                     }
                                     // Your own files can be removed from the list (the file stays on disk)
                                     ToolButton {
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: "Remove from your list (the file isn't deleted)"
+                                        ToolTip.delay: 450
                                         id: forgetButton
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
@@ -1401,14 +1497,15 @@ ApplicationWindow {
                                 anchors.leftMargin: 14
                                 anchors.rightMargin: 16
                                 spacing: 8
-                                GlassButton { text: "Slower"; onClicked: bridge.slower() }
+                                GlassButton { tip: "Slow the motion down (the music keeps its speed)"; text: "Slower"; onClicked: bridge.slower() }
                                 GlassButton {
+                                    tip: "Pause or play the visualizer's motion"
                                     text: bridge.isPaused ? "Play" : "Pause"
                                     accent: true
                                     implicitWidth: 90
                                     onClicked: bridge.togglePause()
                                 }
-                                GlassButton { text: "Faster"; onClicked: bridge.faster() }
+                                GlassButton { tip: "Speed the motion up (the music keeps its speed)"; text: "Faster"; onClicked: bridge.faster() }
                                 GlassButton {
                                     text: Number(bridge.speedValue).toString() + "×"
                                     implicitWidth: 70
@@ -1416,8 +1513,8 @@ ApplicationWindow {
                                     ToolTip.text: "Motion speed. Click to go back to 1×. Music always plays at normal speed."
                                     onClicked: bridge.resetSpeed()
                                 }
-                                GlassButton { text: "Restart"; onClicked: bridge.restartVisualizer() }
-                                GlassButton { text: "Export MP4"; onClicked: exportPopup.open() }
+                                GlassButton { tip: "Start the visualizer over"; text: "Restart"; onClicked: bridge.restartVisualizer() }
+                                GlassButton { tip: "Render a video of the visuals with the song"; text: "Export MP4"; onClicked: exportPopup.open() }
                                 Label {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
@@ -1448,16 +1545,19 @@ ApplicationWindow {
                                     }
                                     Item { Layout.fillWidth: true }
                                     GlassButton {
+                                        tip: "Add another slider"
                                         text: "+ Slider"
                                         visible: window.sliderEditMode
                                         onClicked: bridge.addSlot()
                                     }
                                     GlassButton {
+                                        tip: "Go back to this file's starting sliders"
                                         text: "Reset layout"
                                         visible: window.sliderEditMode
                                         onClicked: bridge.resetLayout()
                                     }
                                     GlassButton {
+                                        tip: window.sliderEditMode ? "Finish editing the sliders" : "Choose what each slider controls, set ranges, add or remove sliders"
                                         text: window.sliderEditMode ? "Done" : "Edit"
                                         accent: window.sliderEditMode
                                         enabled: bridge.tunableOptions.length > 0
@@ -1522,6 +1622,7 @@ ApplicationWindow {
                                                         }
                                                     }
                                                     ThemedSlider {
+                                                        tip: slotDelegate.modelData.tunable ? slotDelegate.modelData.label + (slotDelegate.modelData.isLive ? ": changes instantly" : ": the visualizer restarts with the new value when you let go") : "Empty slider: press Edit to pick a setting"
                                                         id: parameterSlider
                                                         Layout.fillWidth: true
                                                         enabled: slotDelegate.modelData.tunable !== ""
@@ -1545,7 +1646,8 @@ ApplicationWindow {
                                                             color: window.theme.textSecondary
                                                             font.pixelSize: 12
                                                         }
-                                                        ComboBox {
+                                                        ThemedCombo {
+                                                            tip: "The setting this slider controls (live = instant, restart = reloads the visualizer)"
                                                             id: tunablePicker
                                                             Layout.fillWidth: true
                                                             textRole: "label"
@@ -1558,6 +1660,7 @@ ApplicationWindow {
                                                             onActivated: (choiceIndex) => bridge.setSlotTunable(slotDelegate.index, model[choiceIndex].name)
                                                         }
                                                         GlassButton {
+                                                            tip: "Remove this slider"
                                                             text: "×"
                                                             implicitWidth: 34
                                                             onClicked: bridge.removeSlot(slotDelegate.index)
@@ -1567,6 +1670,7 @@ ApplicationWindow {
                                                         enabled: slotDelegate.modelData.tunable !== ""
                                                         SoftLabel { text: "Min" }
                                                         ThemedField {
+                                                            tip: "Lowest value this slider can reach"
                                                             id: minimumField
                                                             Layout.preferredWidth: 80
                                                             text: window.formatValue(slotDelegate.modelData.minimum, slotDelegate.modelData.isInteger)
@@ -1575,6 +1679,7 @@ ApplicationWindow {
                                                         }
                                                         SoftLabel { text: "Max" }
                                                         ThemedField {
+                                                            tip: "Highest value this slider can reach"
                                                             id: maximumField
                                                             Layout.preferredWidth: 80
                                                             text: window.formatValue(slotDelegate.modelData.maximum, slotDelegate.modelData.isInteger)
@@ -1583,6 +1688,7 @@ ApplicationWindow {
                                                         }
                                                         Item { Layout.fillWidth: true }
                                                         GlassButton {
+                                                            tip: "Put this slider back to its original range"
                                                             text: "Default"
                                                             onClicked: bridge.resetSlot(slotDelegate.index)
                                                         }
@@ -1630,6 +1736,7 @@ ApplicationWindow {
                                     onClicked: bridge.redoStudio()
                                 }
                                 GlassButton {
+                                    tip: "Add a shape, text, image, gradient, or particles"
                                     id: addElementButton
                                     text: "+ Add"
                                     accent: true
@@ -1641,6 +1748,9 @@ ApplicationWindow {
                                         Repeater {
                                             model: bridge.elementTypes
                                             delegate: MenuItem {
+                                                ToolTip.visible: hovered
+                                                ToolTip.text: ({ circle: "A filled circle", ring: "An outlined circle", polygon: "A shape with 3 to 12 sides", star: "A star with 3 to 12 points", line: "A straight line", wave_line: "A wavy line that moves", spectrum_bars: "Bars that follow the song's frequencies", text: "Words in any font", image: "A picture: logo, cover art, or a PNG with see-through spots", gradient: "A two-color fade (covers the canvas)", particles: "A fountain of particles" })[modelData.type] || ""
+                                                ToolTip.delay: 450
                                                 required property var modelData
                                                 text: modelData.label
                                                 onTriggered: {
@@ -1680,6 +1790,10 @@ ApplicationWindow {
                                             font.pixelSize: 13
                                         }
                                         MouseArea {
+                                            hoverEnabled: true
+                                            ToolTip.visible: containsMouse
+                                            ToolTip.text: "Select this layer to edit it"
+                                            ToolTip.delay: 450
                                             anchors.fill: parent
                                             onClicked: window.selectedLayer = "STAGE"
                                         }
@@ -1694,6 +1808,10 @@ ApplicationWindow {
                                     readonly property bool isSelected: window.selectedLayer === modelData.id
                                     color: isSelected ? window.theme.accent : "#14ffffff"
                                     MouseArea {
+                                        hoverEnabled: true
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.text: "Your visualizer's own picture: opacity, blend mode, and effects"
+                                        ToolTip.delay: 450
                                         anchors.fill: parent
                                         onClicked: window.selectedLayer = layerEntry.modelData.id
                                     }
@@ -1756,6 +1874,10 @@ ApplicationWindow {
                                             font.pixelSize: 13
                                         }
                                         MouseArea {
+                                            hoverEnabled: true
+                                            ToolTip.visible: containsMouse
+                                            ToolTip.text: "Whole-picture effects: camera shake, zoom punch, flash"
+                                            ToolTip.delay: 450
                                             anchors.fill: parent
                                             onClicked: window.selectedLayer = "VISUALIZER"
                                         }
@@ -1793,7 +1915,8 @@ ApplicationWindow {
                                 anchors.bottom: parent.bottom
                                 anchors.margins: 12
                                 spacing: 6
-                                ComboBox {
+                                ThemedCombo {
+                                    tip: "Canvas shape: wide for YouTube, vertical for Shorts / Reels / TikTok, square for posts"
                                     model: ["16:9 wide", "9:16 vertical", "1:1 square"]
                                     currentIndex: Math.max(0, ["16:9", "9:16", "1:1"].indexOf(bridge.canvasAspect))
                                     enabled: bridge.visualizerName !== ""
@@ -1808,6 +1931,7 @@ ApplicationWindow {
                                 }
                             }
                             GlassButton {
+                                tip: "Render a video of the canvas with the song"
                                 anchors.right: parent.right
                                 anchors.bottom: parent.bottom
                                 anchors.margins: 12
@@ -1847,6 +1971,7 @@ ApplicationWindow {
                                     text: window.selectedLayer === "STAGE" ? "Stage effects" : "Visualizer layer"
                                 }
                                 ThemedField {
+                                    tip: "Rename this layer"
                                     visible: window.selectedLayer !== "VISUALIZER" && window.selectedLayer !== "STAGE"
                                     Layout.fillWidth: true
                                     text: parent.parent.selectedElement ? parent.parent.selectedElement.name : ""
@@ -1863,6 +1988,10 @@ ApplicationWindow {
                                                    bridge.baseValueOf(window.selectedLayer + "_SATURATION"),
                                                    bridge.baseValueOf(window.selectedLayer + "_BRIGHTNESS") + 0 * window.propertiesRevision, 1)
                                     MouseArea {
+                                        hoverEnabled: true
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.text: "Pick this layer's color"
+                                        ToolTip.delay: 450
                                         anchors.fill: parent
                                         onClicked: colorPicker.pickElementColor(window.selectedLayer, parent.color)
                                     }
@@ -1884,13 +2013,15 @@ ApplicationWindow {
                                 readonly property var selected: parent.selectedElement
                                 visible: selected !== null
                                 ThemedField {
+                                    tip: "The words this text layer shows (press Enter)"
                                     visible: parent.selected !== null && parent.selected.type === "text"
                                     Layout.fillWidth: true
                                     placeholderText: "Text to show"
                                     text: parent.selected ? (parent.selected.text || "") : ""
                                     onEditingFinished: bridge.setElementText(window.selectedLayer, text)
                                 }
-                                ComboBox {
+                                ThemedCombo {
+                                    tip: "Font for this text layer"
                                     visible: parent.selected !== null && parent.selected.type === "text"
                                     Layout.fillWidth: true
                                     model: Qt.fontFamilies()
@@ -1906,12 +2037,12 @@ ApplicationWindow {
                                         elide: Text.ElideMiddle
                                         wrapMode: Text.NoWrap
                                     }
-                                    GlassButton { text: "Choose image…"; onClicked: imageChooser.open() }
+                                    GlassButton { tip: "Pick a PNG or JPG (PNGs with see-through spots work great)"; text: "Choose image…"; onClicked: imageChooser.open() }
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     SoftLabel { text: "Mask" }
-                                    ComboBox {
+                                    ThemedCombo {
                                         id: maskChoice
                                         Layout.fillWidth: true
                                         readonly property var options: [{ id: "", name: "No mask" }].concat(
@@ -1970,6 +2101,7 @@ ApplicationWindow {
                                             readonly property bool isBlend: modelData.suffix === "BLEND"
                                             readonly property bool isSwitch: modelData.suffix === "BEHIND" || modelData.suffix === "FILLED"
                                             ThemedSlider {
+                                                tip: (window.settingHelp[settingRow.modelData.suffix] || settingRow.modelData.label) + ". Route it to the music in the Audio Visualizer Editor"
                                                 id: settingSlider
                                                 visible: !settingRow.isBlend && !settingRow.isSwitch
                                                 Layout.fillWidth: true
@@ -1981,7 +2113,8 @@ ApplicationWindow {
                                                 onPressedChanged: if (!pressed) bridge.commitStudio()
                                             }
                                             // Blend mode: how this layer mixes with the layers under it
-                                            ComboBox {
+                                            ThemedCombo {
+                                                tip: "How this layer mixes with what's under it: Add and Screen brighten, Multiply darkens"
                                                 visible: settingRow.isBlend
                                                 Layout.fillWidth: true
                                                 model: bridge.blendModes
@@ -1993,6 +2126,9 @@ ApplicationWindow {
                                             }
                                             // On/off settings
                                             Switch {
+                                                ToolTip.visible: hovered
+                                                ToolTip.text: settingRow.modelData.suffix === "BEHIND" ? "Put this layer behind the visualizer (set the visualizer's blend to Add or Screen to see it)" : "Fill the shape instead of just its outline"
+                                                ToolTip.delay: 450
                                                 visible: settingRow.isSwitch
                                                 checked: bridge.baseValueOf(settingRow.modelData.name) >= 0.5
                                                 onToggled: {
@@ -2050,6 +2186,9 @@ ApplicationWindow {
                                     border.width: modelData.isActive ? 1 : 0
                                     border.color: window.theme.accent
                                     MouseArea {
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.text: "Make this the song that plays"
+                                        ToolTip.delay: 450
                                         id: songMouse
                                         anchors.fill: parent
                                         hoverEnabled: true
@@ -2086,6 +2225,7 @@ ApplicationWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         spacing: 4
                                         GlassButton {
+                                            tip: "Analyse the song so the visuals lock to it exactly"
                                             text: songEntry.modelData.status === "Baked" ? "Re-bake" : "Bake"
                                             accent: songEntry.modelData.status !== "Baked"
                                             enabled: !songEntry.modelData.status.startsWith("Baking")
@@ -2093,6 +2233,9 @@ ApplicationWindow {
                                             onClicked: bridge.bakeSong(songEntry.modelData.path)
                                         }
                                         ToolButton {
+                                            ToolTip.visible: hovered
+                                            ToolTip.text: "Remove this song from the list (the file isn't deleted)"
+                                            ToolTip.delay: 450
                                             text: "×"
                                             onClicked: bridge.removeSong(songEntry.modelData.path)
                                         }
@@ -2266,6 +2409,10 @@ ApplicationWindow {
                                 }
 
                                 MouseArea {
+                                    hoverEnabled: true
+                                    ToolTip.visible: containsMouse
+                                    ToolTip.text: "Drag on an empty part of the ring to draw a slice, drag a slice's white handles to resize it, click a slice to select it"
+                                    ToolTip.delay: 450
                                     anchors.fill: parent
                                     property string dragMode: ""   // "low", "high", "new", or ""
                                     property int dragSliceIndex: -1
@@ -2399,6 +2546,10 @@ ApplicationWindow {
                                                 font.pixelSize: 12
                                             }
                                             MouseArea {
+                                                hoverEnabled: true
+                                                ToolTip.visible: containsMouse
+                                                ToolTip.text: "Select this slice"
+                                                ToolTip.delay: 450
                                                 anchors.fill: parent
                                                 onClicked: window.selectedSlice = sliceChip.index
                                             }
@@ -2415,16 +2566,22 @@ ApplicationWindow {
                                         color: window.currentSlice() ? window.currentSlice().color : "transparent"
                                         border.color: window.theme.glassBorder
                                         MouseArea {
+                                            hoverEnabled: true
+                                            ToolTip.visible: containsMouse
+                                            ToolTip.text: "Change this slice's color"
+                                            ToolTip.delay: 450
                                             anchors.fill: parent
                                             onClicked: colorPicker.pickSliceColor(window.selectedSlice, window.currentSlice().color)
                                         }
                                     }
                                     ThemedField {
+                                        tip: "Rename this slice"
                                         Layout.fillWidth: true
                                         text: window.currentSlice() ? window.currentSlice().name : ""
                                         onEditingFinished: bridge.renameSlice(window.selectedSlice, text)
                                     }
                                     ThemedField {
+                                        tip: "Lowest frequency in this slice (Hz)"
                                         id: sliceLowField
                                         Layout.preferredWidth: 70
                                         text: window.currentSlice() ? Math.round(window.currentSlice().low) : ""
@@ -2436,6 +2593,7 @@ ApplicationWindow {
                                     }
                                     SoftLabel { text: "–" }
                                     ThemedField {
+                                        tip: "Highest frequency in this slice (Hz)"
                                         id: sliceHighField
                                         Layout.preferredWidth: 70
                                         text: window.currentSlice() ? Math.round(window.currentSlice().high) : ""
@@ -2447,6 +2605,7 @@ ApplicationWindow {
                                     }
                                     SoftLabel { text: "Hz" }
                                     GlassButton {
+                                        tip: "Delete this slice (routes that use it stop)"
                                         text: "Delete"
                                         onClicked: {
                                             bridge.removeSlice(window.selectedSlice)
@@ -2474,12 +2633,14 @@ ApplicationWindow {
                                     }
                                     Item { Layout.fillWidth: true }
                                     GlassButton {
+                                        tip: "Connect a slice or the beat to a setting"
                                         text: "+ Route"
                                         visible: window.routeEditMode
                                         enabled: bridge.routeTargets.length > 0 && bridge.slicesList.length > 0
                                         onClicked: bridge.addRoute()
                                     }
                                     GlassButton {
+                                        tip: window.routeEditMode ? "Finish editing routes" : "Change what each route listens to and what it moves"
                                         text: window.routeEditMode ? "Done" : "Edit"
                                         accent: window.routeEditMode
                                         onClicked: window.routeEditMode = !window.routeEditMode
@@ -2542,7 +2703,8 @@ ApplicationWindow {
                                                           + "  →  " + routeEntry.modelData.target.split("_").map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(" ")
                                                           + "   ·  " + Math.round(routeEntry.modelData.amount * 100) + "%"
                                                 }
-                                                ComboBox {
+                                                ThemedCombo {
+                                                    tip: "What this route listens to: a wheel slice, or the beat grid (Beat, Every 2 beats, Bar)"
                                                     visible: window.routeEditMode
                                                     Layout.preferredWidth: 96
                                                     // Wheel slices, then the beat grid (Beat, Every 2 beats, Bar)
@@ -2552,7 +2714,8 @@ ApplicationWindow {
                                                     onActivated: (choiceIndex) => bridge.setRouteSlice(routeEntry.index, bridge.routeSources[choiceIndex].name)
                                                 }
                                                 SoftLabel { visible: window.routeEditMode; text: "→" }
-                                                ComboBox {
+                                                ThemedCombo {
+                                                    tip: "The setting this route moves"
                                                     visible: window.routeEditMode
                                                     Layout.fillWidth: true
                                                     model: bridge.routeTargets
@@ -2561,6 +2724,9 @@ ApplicationWindow {
                                                     onActivated: (choiceIndex) => bridge.setRouteTarget(routeEntry.index, bridge.routeTargets[choiceIndex].name)
                                                 }
                                                 ToolButton {
+                                                    ToolTip.visible: hovered
+                                                    ToolTip.text: "Remove this route"
+                                                    ToolTip.delay: 450
                                                     visible: window.routeEditMode
                                                     text: "×"
                                                     onClicked: bridge.removeRoute(routeEntry.index)
@@ -2655,6 +2821,7 @@ ApplicationWindow {
                             }
                             Item { Layout.fillWidth: true }
                             GlassButton {
+                                tip: "Reset every color to the original look"
                                 text: "Defaults"
                                 onClicked: {
                                     window.theme = window.copyOf(bridge.defaultTheme)
@@ -2662,6 +2829,7 @@ ApplicationWindow {
                                 }
                             }
                             GlassButton {
+                                tip: "Undo theme changes you haven't saved"
                                 text: "Revert"
                                 enabled: window.themeHasUnsavedChanges
                                 onClicked: {
@@ -2670,6 +2838,7 @@ ApplicationWindow {
                                 }
                             }
                             GlassButton {
+                                tip: "Keep this theme"
                                 text: "Save"
                                 accent: true
                                 enabled: window.themeHasUnsavedChanges
@@ -2712,6 +2881,10 @@ ApplicationWindow {
                                         color: window.theme[themeRow.modelData.key]
                                         border.color: window.theme.glassBorder
                                         MouseArea {
+                                            hoverEnabled: true
+                                            ToolTip.visible: containsMouse
+                                            ToolTip.text: "Pick a color"
+                                            ToolTip.delay: 450
                                             anchors.fill: parent
                                             onClicked: colorPicker.pickThemeColor(themeRow.modelData.key)
                                         }
@@ -2723,6 +2896,7 @@ ApplicationWindow {
                                         Layout.preferredWidth: 150
                                     }
                                     ThemedField {
+                                        tip: "Type a hex color, like #ff2244"
                                         Layout.preferredWidth: 120
                                         text: window.theme[themeRow.modelData.key]
                                         onEditingFinished: {
@@ -2743,6 +2917,7 @@ ApplicationWindow {
                                 Layout.preferredWidth: 196
                             }
                             ThemedSlider {
+                                tip: "How strongly the glass panels blur what's behind them"
                                 Layout.preferredWidth: 300
                                 from: 0
                                 to: 1
@@ -2800,6 +2975,7 @@ ApplicationWindow {
                             elide: Text.ElideMiddle
                         }
                         GlassButton {
+                            tip: "Close the code editor"
                             text: "×"
                             implicitWidth: 34
                             onClicked: window.codeSidebarOpen = false
@@ -2844,12 +3020,14 @@ ApplicationWindow {
                             onClicked: codeArea.redo()
                         }
                         GlassButton {
+                            tip: "Edit the code highlight colors"
                             text: "Colors"
                             checkable: true
                             checked: window.showSyntaxColors
                             onClicked: window.showSyntaxColors = !window.showSyntaxColors
                         }
                         GlassButton {
+                            tip: "Save the file (Ctrl+S)"
                             text: "Save"
                             onClicked: window.saveEditor(false)
                         }
@@ -2887,15 +3065,18 @@ ApplicationWindow {
                                     text: window.syntaxHasUnsavedChanges ? "Unsaved colors: they preview live, Save keeps them." : "Highlight colors"
                                 }
                                 GlassButton {
+                                    tip: "Original highlight colors"
                                     text: "Defaults"
                                     onClicked: window.setSyntaxColors(window.copyOf(bridge.defaultSyntaxColors), true)
                                 }
                                 GlassButton {
+                                    tip: "Undo highlight color changes you haven't saved"
                                     text: "Revert"
                                     enabled: window.syntaxHasUnsavedChanges
                                     onClicked: window.setSyntaxColors(window.copyOf(bridge.syntaxColors), false)
                                 }
                                 GlassButton {
+                                    tip: "Keep these highlight colors"
                                     text: "Save"
                                     accent: true
                                     enabled: window.syntaxHasUnsavedChanges
@@ -2929,6 +3110,10 @@ ApplicationWindow {
                                                 color: window.syntaxDraft[syntaxRow.modelData.key]
                                                 border.color: window.theme.glassBorder
                                                 MouseArea {
+                                                    hoverEnabled: true
+                                                    ToolTip.visible: containsMouse
+                                                    ToolTip.text: "Pick a color"
+                                                    ToolTip.delay: 450
                                                     anchors.fill: parent
                                                     onClicked: colorPicker.pickSyntaxColor(syntaxRow.modelData.key)
                                                 }
@@ -2941,6 +3126,7 @@ ApplicationWindow {
                                                 elide: Text.ElideRight
                                             }
                                             ThemedField {
+                                                tip: "Type a hex color, like #ff2244"
                                                 Layout.preferredWidth: 84
                                                 font.pixelSize: 12
                                                 text: window.syntaxDraft[syntaxRow.modelData.key]
@@ -3060,6 +3246,7 @@ ApplicationWindow {
                     }
                 }
                 GlassButton {
+                    tip: "Play or pause the song"
                     text: bridge.songPlaying ? "Pause" : "Play"
                     accent: true
                     implicitWidth: 80
@@ -3072,6 +3259,7 @@ ApplicationWindow {
                     font.pixelSize: 12
                 }
                 ThemedSlider {
+                    tip: "Drag to jump anywhere in the song"
                     id: seekSlider
                     Layout.fillWidth: true
                     Layout.minimumWidth: 160
@@ -3092,6 +3280,7 @@ ApplicationWindow {
                 }
                 SoftLabel { text: "Volume" }
                 ThemedSlider {
+                    tip: "Playback volume (doesn't change the visuals or the export)"
                     Layout.preferredWidth: 100
                     from: 0
                     to: 1
@@ -3112,6 +3301,7 @@ ApplicationWindow {
                     }
                 }
                 GlassButton {
+                    tip: "5-band equalizer: changes what you hear only, not the visuals or the export"
                     id: equalizerButton
                     text: "EQ"
                     checkable: true
@@ -3134,7 +3324,7 @@ ApplicationWindow {
                             RowLayout {
                                 PanelTitle { text: "Equalizer" }
                                 Item { Layout.fillWidth: true }
-                                GlassButton { text: "Flat"; onClicked: bridge.resetEq() }
+                                GlassButton { tip: "Set every EQ band back to 0 dB"; text: "Flat"; onClicked: bridge.resetEq() }
                             }
                             RowLayout {
                                 spacing: 14
@@ -3152,6 +3342,9 @@ ApplicationWindow {
                                             font.pixelSize: 11
                                         }
                                         Slider {
+                                            ToolTip.visible: hovered
+                                            ToolTip.text: "Boost or cut " + equalizerBand.modelData + " (what you hear only)"
+                                            ToolTip.delay: 450
                                             id: bandSlider
                                             Layout.alignment: Qt.AlignHCenter
                                             Layout.preferredHeight: 150
