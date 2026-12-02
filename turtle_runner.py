@@ -1,6 +1,6 @@
 """turtle adapter: runs ONE turtle visualizer in its own hidden process and streams its frames.
 
-Prismatic starts this file like:  python turtle_runner.py <visualizer.py> <frame_file> <overrides_json>
+Prizmathic starts this file like:  python turtle_runner.py <visualizer.py> <frame_file> <overrides_json>
 
 Python's real turtle needs a Tk window. Here the visualizer gets a stand-in `turtle` module that
 draws the same lines, circles, fills, dots, and text onto an off-screen pygame picture instead.
@@ -198,7 +198,7 @@ class TurtleScreen:
             self.send_frame(paced=False)
 
     def send_frame(self, paced=True):
-        """Send the canvas (with any visible turtle arrows) to Prismatic; at most 60 frames a second."""
+        """Send the canvas (with any visible turtle arrows) to Prizmathic; at most 60 frames a second."""
         if paced and not virtual_clock.export_mode:
             time_left = (1 / 60) / max(virtual_clock.speed, 0.01) - (real_perf_counter() - self.last_sent_time)
             if time_left > 0:

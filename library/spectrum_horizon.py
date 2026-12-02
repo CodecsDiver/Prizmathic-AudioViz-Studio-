@@ -57,7 +57,7 @@ def hue_color(hue_degrees, saturation, brightness):
 
 
 def current_spectrum(elapsed_seconds):
-    """The real spectrum when Prismatic sends one, otherwise slow rolling hills."""
+    """The real spectrum when Prizmathic sends one, otherwise slow rolling hills."""
     if any(level > 0.001 for level in PRISMATIC_SPECTRUM):
         return PRISMATIC_SPECTRUM
     return [0.35 + 0.25 * math.sin(elapsed_seconds * 0.7 + band_index * 0.5) for band_index in range(32)]

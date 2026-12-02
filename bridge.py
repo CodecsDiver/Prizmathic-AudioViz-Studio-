@@ -449,7 +449,7 @@ class Bridge(QObject):
         return final_values
 
     def send_frame_message(self, final_values, baked, song_seconds):
-        """Send the visualizer the live values that changed (Studio values stay in Prismatic) and the spectrum."""
+        """Send the visualizer the live values that changed (Studio values stay in Prizmathic) and the spectrum."""
         changed_values = {
             name: value for name, value in final_values.items()
             if name in self.child_live_names and abs(value - self.last_sent_values.get(name, value + 1)) > 1e-6
@@ -477,7 +477,7 @@ class Bridge(QObject):
 
     @property
     def child_live_names(self):
-        """Live settings the visualizer process itself reads (Studio settings are drawn by Prismatic)."""
+        """Live settings the visualizer process itself reads (Studio settings are drawn by Prizmathic)."""
         return {name for name, tunable in self.tunables_by_name.items() if tunable.is_live and not tunable.is_studio}
 
     def read_frame(self):

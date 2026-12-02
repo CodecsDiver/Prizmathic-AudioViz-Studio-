@@ -1,4 +1,4 @@
-"""Reads a visualizer .py file WITHOUT running it and reports what Prismatic can control.
+"""Reads a visualizer .py file WITHOUT running it and reports what Prizmathic can control.
 Supported adapters: pygame and matplotlib.
 
 It answers three questions about the file:
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import studio_elements
 
-# Adapters Prismatic can run today. Key = library name found in the imports.
+# Adapters Prizmathic can run today. Key = library name found in the imports.
 # Checked in this order, so a pygame file that also uses Pillow to load pictures runs as pygame.
 SUPPORTED_ADAPTERS = {"pygame": "pygame", "matplotlib": "matplotlib", "turtle": "turtle", "PIL": "pillow"}
 
@@ -30,7 +30,7 @@ ANIMATION_CALL_NAMES = {"FuncAnimation": (1, "func"), "ontimer": (0, "fun")}
 # Calls that put a frame on screen. A `for` loop that makes one of these calls is a frame loop.
 FRAME_CALL_NAMES = {"flip", "update", "show", "save", "pause"}
 
-# Names starting with this prefix belong to Prismatic itself, never to sliders.
+# Names starting with this prefix belong to Prizmathic itself, never to sliders.
 RESERVED_PREFIX = "PRISMATIC_"
 
 # Words in a constant's name that hint it is an angle or hue (range 0-360).
@@ -47,7 +47,7 @@ class Tunable:
     maximum: float
     is_live: bool
     line_number: int
-    is_studio: bool = False   # made in the Studio tab: drawn by Prismatic, always live
+    is_studio: bool = False   # made in the Studio tab: drawn by Prizmathic, always live
 
 
 @dataclass
@@ -286,9 +286,9 @@ def scan_source(source_text, path="<memory>"):
     if not result.adapter:
         unsupported = [name for name in result.libraries if name in KNOWN_DRAWING_LIBRARIES]
         if unsupported:
-            result.error = f"'{unsupported[0]}' visualizers are not supported yet. Prismatic runs pygame, matplotlib, turtle, and Pillow files today."
+            result.error = f"'{unsupported[0]}' visualizers are not supported yet. Prizmathic runs pygame, matplotlib, turtle, and Pillow files today."
         else:
-            result.error = "No supported drawing library found. Prismatic runs pygame, matplotlib, turtle, and Pillow files today."
+            result.error = "No supported drawing library found. Prizmathic runs pygame, matplotlib, turtle, and Pillow files today."
 
     # 2. Which numbers are real settings?
     constants = find_module_constants(tree)
@@ -315,7 +315,7 @@ def scan_source(source_text, path="<memory>"):
         if name in studio_specs:
             continue
         if name.startswith(RESERVED_PREFIX) or name in reassigned or name not in all_read_names:
-            continue  # Prismatic's own names, state variables, and unused numbers never become sliders
+            continue  # Prizmathic's own names, state variables, and unused numbers never become sliders
         is_integer = isinstance(number, int)
         minimum, maximum = suggest_range(name, number, is_integer)
         if name in preset_ranges:

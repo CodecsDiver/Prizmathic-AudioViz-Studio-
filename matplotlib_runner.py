@@ -1,9 +1,9 @@
 """matplotlib adapter: runs ONE matplotlib visualizer in its own hidden process and streams its frames.
 
-Prismatic starts this file like:  python matplotlib_runner.py <visualizer.py> <frame_file> <overrides_json>
+Prizmathic starts this file like:  python matplotlib_runner.py <visualizer.py> <frame_file> <overrides_json>
 
 It understands the three common ways matplotlib art is written:
-1. FuncAnimation + plt.show()  -> Prismatic drives the animation frame by frame itself
+1. FuncAnimation + plt.show()  -> Prizmathic drives the animation frame by frame itself
 2. a loop with plt.pause()      -> every pause() sends a frame
 3. a still figure + plt.show() -> the picture is shown and kept on screen
 Drawing happens off-screen (the "Agg" backend), so no matplotlib window ever opens.
@@ -44,7 +44,7 @@ def track_animations():
 
 
 def send_figure(controller, figure):
-    """Render the figure and hand its pixels to Prismatic."""
+    """Render the figure and hand its pixels to Prizmathic."""
     canvas = figure.canvas
     canvas.draw()
     pixels = numpy.asarray(canvas.buffer_rgba())
@@ -76,7 +76,7 @@ def drive_animation(controller, animation):
 
 
 def hold_figure(controller, figure):
-    """Keep showing a finished or still picture (never returns; Prismatic stops the process)."""
+    """Keep showing a finished or still picture (never returns; Prizmathic stops the process)."""
     while True:
         send_figure(controller, figure)
         if not virtual_clock.export_mode:
@@ -84,7 +84,7 @@ def hold_figure(controller, figure):
 
 
 def install_pyplot_hooks(controller):
-    """Swap plt.show(), plt.pause(), and canvas.flush_events() so frames reach Prismatic."""
+    """Swap plt.show(), plt.pause(), and canvas.flush_events() so frames reach Prizmathic."""
 
     def hooked_show(*arguments, **keyword_arguments):
         if created_animations:

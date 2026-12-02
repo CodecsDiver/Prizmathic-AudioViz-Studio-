@@ -32,7 +32,7 @@ RING_FIRE = 0.0
 BAR_COLOR = 0.0
 SPARKLE = 0.0
 
-# 32 levels from low to high, filled by Prismatic while a baked song plays
+# 32 levels from low to high, filled by Prizmathic while a baked song plays
 PRISMATIC_SPECTRUM = [0.0] * 32
 
 PRISMATIC_PRESET = {
@@ -58,7 +58,7 @@ def color_from_hue(hue_degrees, saturation, brightness):
 
 
 def current_spectrum(elapsed_seconds):
-    """The real spectrum when Prismatic sends one, otherwise a soft idle wave so the file runs alone."""
+    """The real spectrum when Prizmathic sends one, otherwise a soft idle wave so the file runs alone."""
     if any(level > 0.001 for level in PRISMATIC_SPECTRUM):
         return PRISMATIC_SPECTRUM
     return [0.25 + 0.2 * math.sin(elapsed_seconds * 2 + band_index * 0.4) for band_index in range(32)]

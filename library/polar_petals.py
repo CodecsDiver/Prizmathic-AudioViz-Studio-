@@ -68,7 +68,7 @@ def hue_color(hue_degrees, saturation=0.55, brightness=1.0):
 
 
 def current_spectrum(seconds):
-    """The real spectrum when Prismatic sends one, otherwise a soft idle wave."""
+    """The real spectrum when Prizmathic sends one, otherwise a soft idle wave."""
     if any(level > 0.001 for level in PRISMATIC_SPECTRUM):
         return PRISMATIC_SPECTRUM
     return [0.3 + 0.2 * math.sin(seconds * 2 + band_index * 0.4) for band_index in range(32)]

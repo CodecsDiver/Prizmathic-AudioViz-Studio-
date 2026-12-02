@@ -1,4 +1,4 @@
-"""Prismatic Spirograph: the original Prismatic artwork, now with four parts the music drives separately.
+"""Prizmathic Spirograph: the original Prizmathic artwork, now with four parts the music drives separately.
 
 A small wheel (radius r) rolls inside a big ring (radius R) while a pen sits d away
 from the small wheel's center. The pen traces the looping flower (a hypotrochoid).
@@ -140,7 +140,7 @@ def main():
     """Open the window and run the animation loop."""
     pygame.init()
     screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
-    pygame.display.set_caption("Prismatic Spirograph")
+    pygame.display.set_caption("Prizmathic Spirograph")
     clock = pygame.time.Clock()
     fade_layer = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
     curve_cache = {}

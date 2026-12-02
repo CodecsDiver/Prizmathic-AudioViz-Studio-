@@ -1,4 +1,4 @@
-// Prismatic interface: Visualizer tab, Audio Visualizer Editor tab, Theme tab, and the audio controller.
+// Prizmathic interface: Visualizer tab, Audio Visualizer Editor tab, Theme tab, and the audio controller.
 // All data and actions come from the Python "bridge" object.
 import QtQuick
 import QtCore
@@ -16,7 +16,7 @@ ApplicationWindow {
     minimumWidth: 1080
     minimumHeight: 760
     visible: true
-    title: "Prismatic · abs0lute zer0"
+    title: "Prizmathic · abs0lute zer0"
 
     // ---------- Window-wide state ----------
     // Working copy of the theme: edits preview live, the Save button writes it to disk
@@ -1217,7 +1217,7 @@ ApplicationWindow {
                     font.pixelSize: 12
                 }
                 Label {
-                    text: "Prismatic"
+                    text: "Prizmathic"
                     color: window.theme.textPrimary
                     font.pixelSize: 30
                     font.weight: Font.DemiBold

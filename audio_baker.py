@@ -1,7 +1,7 @@
 """Bakes a song's frequencies ahead of time so the visuals stay locked to the music.
 
 Baking = analysing the whole song once, frame by frame (60 per second), and saving how loud
-each frequency range is at every moment. During playback Prismatic just looks the numbers up,
+each frequency range is at every moment. During playback Prizmathic just looks the numbers up,
 so the visuals line up perfectly even when you seek or use slow/fast motion.
 """
 

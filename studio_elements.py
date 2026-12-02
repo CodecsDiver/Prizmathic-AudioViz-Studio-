@@ -1,4 +1,4 @@
-"""Studio elements: the shapes you add in the Studio tab, and the code Prismatic writes into your .py for them.
+"""Studio elements: the shapes you add in the Studio tab, and the code Prizmathic writes into your .py for them.
 
 Every element is stored IN your visualizer file, between two marker lines:
     # >>> PRISMATIC STUDIO ...
@@ -10,13 +10,15 @@ Inside that block:
 - PRISMATIC_CANVAS holds the canvas shape (16:9, 9:16, 1:1) and how the visualizer fits it
 - PRISMATIC_LOOKS (named snapshots of settings) and PRISMATIC_TIMELINE (markers that switch looks)
 - plain pygame drawing code, so the file still shows its elements when run on its own
-  (GPU effects, blend modes, masks, and layers behind the visualizer only appear inside Prismatic)
+  (GPU effects, blend modes, masks, and layers behind the visualizer only appear inside Prizmathic)
 """
 
 import ast
 import re
 
-BLOCK_START = "# >>> PRISMATIC STUDIO (made in Prismatic's Studio tab; the numbers are safe to edit) >>>"
+BLOCK_START = "# >>> PRISMATIC STUDIO (made in Prizmathic's Studio tab; the numbers are safe to edit) >>>"
+# Marker lines written by earlier versions (still found and replaced when the block is rewritten)
+LEGACY_BLOCK_STARTS = ["# >>> PRISMATIC STUDIO (made in Prismatic's Studio tab; the numbers are safe to edit) >>>"]
 BLOCK_END = "# <<< PRISMATIC STUDIO <<<"
 
 # Canvas shapes: name -> (width, height). Positions are fractions of the canvas, sizes are canvas pixels.
@@ -157,6 +159,9 @@ def new_element_id(element_type, elements):
 def find_block(source_text):
     """(start_index, end_index) of the Studio block in the text, or None."""
     start_index = source_text.find(BLOCK_START)
+    for legacy_marker in LEGACY_BLOCK_STARTS:
+        if start_index == -1:
+            start_index = source_text.find(legacy_marker)
     if start_index == -1:
         return None
     end_marker_index = source_text.find(BLOCK_END, start_index)
@@ -317,11 +322,11 @@ def write_block(source_text, elements, values, canvas=None, looks=(), timeline=N
 
 
 # ---------------- The drawing code that goes INTO the .py ----------------
-# Used only when the .py runs on its own. Inside Prismatic the GPU draws the elements instead.
+# Used only when the .py runs on its own. Inside Prizmathic the GPU draws the elements instead.
 # Standalone limits: no GPU effects, no masks, and layers marked "behind" are skipped.
 
 STANDALONE_DRAWING_CODE = r'''
-# When Prismatic hosts this file it draws these elements itself (with GPU effects), so this is skipped.
+# When Prizmathic hosts this file it draws these elements itself (with GPU effects), so this is skipped.
 PRISMATIC_HOSTED = globals().get("PRISMATIC_HOSTED", False)
 studio_layer_cache = {}   # reusable transparent layer, loaded images, fonts
 
@@ -340,7 +345,7 @@ def studio_color(element_id, suffix_end=""):
 
 
 def studio_random(seed):
-    """A repeatable 0-1 number for a seed (same formula Prismatic's GPU drawing uses)."""
+    """A repeatable 0-1 number for a seed (same formula Prizmathic's GPU drawing uses)."""
     value = studio_math.sin(seed * 12.9898) * 43758.5453
     return value - studio_math.floor(value)
 
@@ -522,5 +527,5 @@ if studio_pygame is not None and not PRISMATIC_HOSTED and not getattr(studio_pyg
     studio_pygame.display.studio_elements_hooked = True
 '''
 
-# Names inside the block that are Prismatic's own machinery, never sliders
+# Names inside the block that are Prizmathic's own machinery, never sliders
 STUDIO_NAME_PATTERN = re.compile(r"^(PRISMATIC_|studio_)")

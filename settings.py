@@ -1,7 +1,7 @@
-"""Saves and loads everything Prismatic remembers: theme, slider layouts, routes, slices, songs, mixer.
+"""Saves and loads everything Prizmathic remembers: theme, slider layouts, routes, slices, songs, mixer.
 
 Stored as one JSON file in the system's config folder
-(on Linux: ~/.config/abs0lute zer0/Prismatic/settings.json).
+(on Linux: ~/.config/abs0lute zer0/Prizmathic/settings.json).
 """
 
 import copy
@@ -49,6 +49,15 @@ DEFAULT_SETTINGS = {
 def config_folder():
     """The folder for settings.json."""
     return Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation))
+
+
+def migrate_old_folders(old_application_name="Prismatic"):
+    """First launch after the rename: copy settings, theme, and bakes from the old app-name folders."""
+    import shutil
+    for new_folder in (config_folder(), data_folder()):
+        old_folder = new_folder.with_name(old_application_name)
+        if old_folder.is_dir() and not new_folder.exists():
+            shutil.copytree(old_folder, new_folder)
 
 
 def data_folder():

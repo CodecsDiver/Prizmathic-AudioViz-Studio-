@@ -1,9 +1,9 @@
 """Pillow adapter: runs ONE Pillow (PIL) visualizer in its own hidden process and streams its frames.
 
-Prismatic starts this file like:  python pillow_runner.py <visualizer.py> <frame_file> <overrides_json>
+Prizmathic starts this file like:  python pillow_runner.py <visualizer.py> <frame_file> <overrides_json>
 
 Pillow has no window of its own, so a Pillow visualizer "shows" a frame in one of these ways:
-1. image.show()                                  -> that image is sent to Prismatic
+1. image.show()                                  -> that image is sent to Prizmathic
 2. image.save(...) for each frame                -> that image is sent (nothing is written to disk while hosted)
 3. image.save(..., save_all=True, append_images) -> an animated GIF/WebP: its frames play on a loop
 When the code finishes, the last picture stays on screen.
@@ -24,7 +24,7 @@ last_sent = {"image": None, "time": 0.0}
 
 
 def image_bytes(image):
-    """The image as RGBA bytes, shrunk to fit Prismatic's frame size if needed."""
+    """The image as RGBA bytes, shrunk to fit Prizmathic's frame size if needed."""
     picture = image.convert("RGBA")
     if picture.width > MAX_FRAME_WIDTH or picture.height > MAX_FRAME_HEIGHT:
         scale = min(MAX_FRAME_WIDTH / picture.width, MAX_FRAME_HEIGHT / picture.height)
@@ -33,7 +33,7 @@ def image_bytes(image):
 
 
 def send_image(controller, image):
-    """Hand one picture to Prismatic, keeping loops with no sleep of their own to 60 frames a second."""
+    """Hand one picture to Prizmathic, keeping loops with no sleep of their own to 60 frames a second."""
     width, height, pixel_bytes = image_bytes(image)
     if not virtual_clock.export_mode:
         time_left = FASTEST_FRAME_SECONDS / max(virtual_clock.speed, 0.01) - (real_perf_counter() - last_sent["time"])
@@ -45,7 +45,7 @@ def send_image(controller, image):
 
 
 def play_animation(controller, frames, durations):
-    """Loop an animated save's frames forever at their own timing (never returns; Prismatic stops the process)."""
+    """Loop an animated save's frames forever at their own timing (never returns; Prizmathic stops the process)."""
     while True:
         for frame, seconds in zip(frames, durations):
             shown_at = virtual_clock.now()
@@ -68,7 +68,7 @@ def hold_last_picture(controller):
 
 
 def install_pillow_hooks(controller):
-    """Swap Image.show() and Image.save() so pictures reach Prismatic instead of a viewer or the disk."""
+    """Swap Image.show() and Image.save() so pictures reach Prizmathic instead of a viewer or the disk."""
 
     def hooked_show(image, *arguments, **keyword_arguments):
         send_image(controller, image)

@@ -1,22 +1,12 @@
-# Prismatic
+# Prizmathic
 
 An audio visualizer studio. It runs **any pygame, matplotlib, turtle, or Pillow visualizer .py file**, reads its code to build
 the sliders that actually do something, makes it react to your music, lets you add layers and effects with no code,
 and exports MP4s.
 
-Built on Linux (CachyOS, KDE) with Python, PySide6 / Qt Quick, and GPU shaders.
-Designed and directed by abs0lute zer0 ([CodecsDiver](https://github.com/CodecsDiver)); the code was written with AI assistance (Claude).
-
 ## Start it
 
-You need [uv](https://docs.astral.sh/uv/) (Python 3.11 or newer is fetched for you if missing).
-
-```sh
-git clone https://github.com/CodecsDiver/Prizmathic-AudioViz-Studio-.git prismatic
-cd prismatic
-```
-
-Then, the first time only, run:
+Open a terminal in this folder (first time only) and run:
 
 ```sh
 uv run main.py
@@ -31,7 +21,7 @@ uv creates the environment and installs everything listed in `pyproject.toml`. K
 ./install_desktop_icon.sh
 ```
 
-That puts **Prismatic** on your Desktop and in your app menu.
+That puts **Prizmathic** on your Desktop and in your app menu.
 If the window won't open on an X11 session, install `xcb-util-cursor` (`sudo pacman -S xcb-util-cursor`).
 
 ## What's where
@@ -94,13 +84,13 @@ UPPER_CASE settings get their own color, so you can spot what becomes a slider.
 - Everything is written into your .py (between the `PRISMATIC STUDIO` marker lines) as normal settings like
   `RING_1_SIZE = 220`, so every Studio slider can also be routed to the music in the Audio Visualizer Editor.
   Looks, markers, and the canvas shape are saved in the same block. The file still runs on its own with its shapes
-  (pygame files only; GPU effects, masks, and layers behind the visualizer only appear inside Prismatic).
+  (pygame files only; GPU effects, masks, and layers behind the visualizer only appear inside Prizmathic).
 - Sliders change things live and save into the .py when you let go. Your visualizer keeps running (no restart).
 
 **Export MP4** (Studio stage or the Visualizer tab's transport bar)
 - The video is your Studio canvas's size (1920x1080, 1080x1920 vertical, or 1080x1080 square). Pick frame rate (60 or 30),
   length, and where to save. Stage effects, looks, and timeline markers are all in the video.
-- Prismatic renders every frame at its exact moment and never skips one, so the video is perfectly in sync with
+- Prizmathic renders every frame at its exact moment and never skips one, so the video is perfectly in sync with
   the song even if your computer is slow (it just takes longer). The song's original audio is added (without the EQ).
 
 **Theme tab**: click a swatch or type a hex color. Everything previews live. **Save** keeps it, **Revert** undoes it, **Defaults** goes back to the original look.
@@ -108,17 +98,17 @@ UPPER_CASE settings get their own color, so you can spot what becomes a slider.
 **Audio controller (bottom, always visible)**: + Song, play/pause, seek, volume, balance
 (double-click it to center), and **EQ** (5 bands). The EQ shapes what you hear only, never the visuals.
 
-## Writing visualizers that work great with Prismatic
+## Writing visualizers that work great with Prizmathic
 
 Any pygame file runs. matplotlib files run when they use `FuncAnimation` + `plt.show()`, a loop with `plt.pause()`, or a still figure + `plt.show()`.
 The first matplotlib file you open can take a few seconds (matplotlib builds its font cache once).
 
-**turtle** files run without a turtle window: Prismatic gives them a stand-in `turtle` that draws off-screen.
+**turtle** files run without a turtle window: Prizmathic gives them a stand-in `turtle` that draws off-screen.
 For animation, use `tracer(0)`, redraw, then `update()`, and repeat with `ontimer(draw_frame, 16)` or a loop.
 Plain drawing (no tracer) shows as it draws and then stays on screen. Turtle's speed() is ignored (drawing is instant),
 and clicks/keys aren't passed in. Supported: moving, turning, circle, dot, fill, colors, pen size, write, stamp, and screen setup.
 
-**Pillow** files show a frame with `image.show()` or `image.save(...)` each frame (in a loop). While Prismatic runs the file,
+**Pillow** files show a frame with `image.show()` or `image.save(...)` each frame (in a loop). While Prizmathic runs the file,
 saves don't write to disk; the picture goes to the stage instead. An animated save (`save_all=True, append_images=[...]`)
 plays its frames on a loop. When the code finishes, its last picture stays on screen.
 
@@ -130,7 +120,7 @@ To get good sliders:
 - Numbers the program changes itself (`angle += 1`) are state, not settings, so they never get sliders.
 
 Optional extras (see `library/` for examples):
-- `PRISMATIC_SPECTRUM = [0.0] * 32`: Prismatic fills this with 32 levels (low to high) every frame.
+- `PRISMATIC_SPECTRUM = [0.0] * 32`: Prizmathic fills this with 32 levels (low to high) every frame.
   Only frequencies inside your wheel slices come through.
 - `PRISMATIC_PRESET = {...}`: the starting sliders, ranges, and audio routes for a file
   (each route: slice, target, amount, smoothing, mode "hits" or "level"). Raise its `"version"` to
@@ -145,7 +135,7 @@ Optional extras (see `library/` for examples):
 | `Main.qml` | The whole interface |
 | `bridge.py` | Connects the interface to everything below |
 | `scanner.py` | Reads a .py file without running it: adapter, settings, live vs restart |
-| `runner_common.py` | Shared by all adapters: virtual clock, frame file, messages from Prismatic |
+| `runner_common.py` | Shared by all adapters: virtual clock, frame file, messages from Prizmathic |
 | `pygame_runner.py` | pygame adapter: runs a pygame file hidden in its own process |
 | `matplotlib_runner.py` | matplotlib adapter: drives FuncAnimation / plt.pause / still figures off-screen |
 | `turtle_runner.py` | turtle adapter: a stand-in `turtle` module that draws off-screen with pygame |
@@ -163,7 +153,7 @@ Optional extras (see `library/` for examples):
 | `library/` | The built-in visualizers |
 | `examples/` | A turtle and a Pillow example (open them with **+**) |
 
-Settings live in `~/.config/abs0lute zer0/Prismatic/settings.json`; bakes in `~/.local/share/abs0lute zer0/Prismatic/bakes/`.
+Settings live in `~/.config/abs0lute zer0/Prizmathic/settings.json`; bakes in `~/.local/share/abs0lute zer0/Prizmathic/bakes/`.
 
 ## Known limits of this prototype
 
@@ -174,7 +164,3 @@ Settings live in `~/.config/abs0lute zer0/Prismatic/settings.json`; bakes in `~/
 - Mouse and keyboard input are not passed into the visualizer.
 - Visualizers that move a fixed amount per frame look choppier at very slow speeds (fewer frames are drawn).
 - Settings written as `WIDTH, HEIGHT = 800, 450` (two on one line) are not detected yet.
-
-## License
-
-MIT. See [LICENSE](LICENSE).

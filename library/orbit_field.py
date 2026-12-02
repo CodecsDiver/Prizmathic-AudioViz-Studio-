@@ -6,7 +6,7 @@ Parts and their default audio:
   OUTER_SWELL    - bodies on the outer orbits swell & glow  (Mids level)
   GLINT          - every body glints white                  (Highs hits)
 
-BODY_COUNT is read once at startup, so Prismatic marks it "restart".
+BODY_COUNT is read once at startup, so Prizmathic marks it "restart".
 Runs on its own too:  python orbit_field.py
 """
 

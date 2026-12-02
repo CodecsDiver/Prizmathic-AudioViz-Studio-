@@ -1,6 +1,6 @@
 """Plays one song through the speakers with a 5-band EQ, volume, and left/right balance.
 
-Qt's ready-made media player has no equalizer, so Prismatic decodes the song itself and
+Qt's ready-made media player has no equalizer, so Prizmathic decodes the song itself and
 feeds the processed sound to the speakers piece by piece (Qt asks for the next piece
 whenever it needs more). If no audio device exists, a silent clock keeps time instead.
 """

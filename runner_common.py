@@ -1,4 +1,4 @@
-"""Pieces every adapter runner shares: the virtual clock, the frame file, and Prismatic's messages.
+"""Pieces every adapter runner shares: the virtual clock, the frame file, and Prizmathic's messages.
 
 An adapter (pygame_runner.py, matplotlib_runner.py, ...) only has to:
 1. install its library's hooks,
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import scanner
 
-# Keep the REAL time functions before anything replaces them. Prismatic's own code uses these.
+# Keep the REAL time functions before anything replaces them. Prizmathic's own code uses these.
 real_perf_counter = time.perf_counter
 real_sleep = time.sleep
 real_epoch_start = time.time()
@@ -42,7 +42,7 @@ class VirtualClock:
         self.paused = False
         self.real_anchor = real_perf_counter()
         self.virtual_anchor = 0.0
-        # Export mode: time only moves when Prismatic asks for the next frame (exact, never skips)
+        # Export mode: time only moves when Prizmathic asks for the next frame (exact, never skips)
         self.export_mode = os.environ.get("PRISMATIC_EXPORT") == "1"
         self.export_time = 0.0
 
@@ -85,7 +85,7 @@ def install_time_hooks():
 
 
 class FrameController:
-    """Receives Prismatic's messages, applies them between frames, and publishes each finished frame."""
+    """Receives Prizmathic's messages, applies them between frames, and publishes each finished frame."""
 
     def __init__(self, frame_file_path):
         frame_file = open(frame_file_path, "r+b")
@@ -96,14 +96,14 @@ class FrameController:
         self.pending_values = {}
         self.pending_spectrum = None
         self.namespace = None  # the visualizer's global variables, filled in before it runs
-        self.step_ready = threading.Event()   # export mode: set when Prismatic asks for the next frame
+        self.step_ready = threading.Event()   # export mode: set when Prizmathic asks for the next frame
         self.next_step_time = 0.0
 
     def start_listening(self):
         threading.Thread(target=self.listen_for_messages, daemon=True).start()
 
     def listen_for_messages(self):
-        """Background thread: read JSON lines from Prismatic and store them until the next frame."""
+        """Background thread: read JSON lines from Prizmathic and store them until the next frame."""
         for line in sys.stdin:
             try:
                 message = json.loads(line)
@@ -122,7 +122,7 @@ class FrameController:
             if "step_time" in message:
                 self.next_step_time = float(message["step_time"])
                 self.step_ready.set()
-        # stdin closed means Prismatic went away, so stop too
+        # stdin closed means Prizmathic went away, so stop too
         os._exit(0)
 
     def apply_pending_messages(self):
@@ -144,7 +144,7 @@ class FrameController:
         """Copy 4-byte-per-pixel image data into the shared frame file."""
         if width * height * 4 > FRAME_FILE_SIZE - FRAME_HEADER_SIZE:
             return  # adapters shrink oversized frames before calling this
-        # Odd counter = "being written", even = "ready". Prismatic skips frames it catches mid-write.
+        # Odd counter = "being written", even = "ready". Prizmathic skips frames it catches mid-write.
         self.frame_counter += 1
         self.write_header(width, height)
         self.frame_memory[FRAME_HEADER_SIZE:FRAME_HEADER_SIZE + len(pixel_bytes)] = pixel_bytes
@@ -155,7 +155,7 @@ class FrameController:
         """Publish the frame, apply new messages, and hold here while paused (or until the next export step)."""
         self.publish_frame(width, height, pixel_bytes)
         if virtual_clock.export_mode:
-            # Wait for Prismatic to take this frame and ask for the next one at an exact time
+            # Wait for Prizmathic to take this frame and ask for the next one at an exact time
             self.step_ready.wait()
             self.step_ready.clear()
             self.apply_pending_messages()
@@ -177,7 +177,7 @@ def run_visualizer_code(visualizer_path, overrides, controller):
     os.chdir(source_path.parent)
     sys.path.insert(1, str(source_path.parent))
     sys.argv = [str(source_path)]
-    # PRISMATIC_HOSTED tells a Studio block that Prismatic draws its elements (with GPU effects) instead
+    # PRISMATIC_HOSTED tells a Studio block that Prizmathic draws its elements (with GPU effects) instead
     visualizer_globals = {"__name__": "__main__", "__file__": str(source_path), "__builtins__": builtins, "PRISMATIC_HOSTED": True}
     controller.namespace = visualizer_globals
     exec(compiled_code, visualizer_globals)

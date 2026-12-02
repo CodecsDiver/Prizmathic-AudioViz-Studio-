@@ -143,7 +143,7 @@ class PythonHighlighter(QSyntaxHighlighter):
             position += 1
 
 
-NEW_VISUALIZER_TEMPLATE = '''"""My visualizer: a starting point for a new Prismatic pygame visualizer."""
+NEW_VISUALIZER_TEMPLATE = '''"""My visualizer: a starting point for a new Prizmathic pygame visualizer."""
 
 import math
 

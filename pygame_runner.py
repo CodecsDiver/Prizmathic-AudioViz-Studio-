@@ -1,9 +1,9 @@
-"""pygame adapter: runs ONE pygame visualizer in its own hidden process and streams its frames to Prismatic.
+"""pygame adapter: runs ONE pygame visualizer in its own hidden process and streams its frames to Prizmathic.
 
-Prismatic starts this file like:  python pygame_runner.py <visualizer.py> <frame_file> <overrides_json>
+Prizmathic starts this file like:  python pygame_runner.py <visualizer.py> <frame_file> <overrides_json>
 
 - pygame's window is hidden (SDL "dummy" driver), so the visualizer draws off-screen.
-- pygame.display.flip()/update() are swapped for our hook, so every finished frame goes to Prismatic.
+- pygame.display.flip()/update() are swapped for our hook, so every finished frame goes to Prizmathic.
 - pygame's clock and timers follow the virtual clock (pause / slow / fast).
 """
 
@@ -66,7 +66,7 @@ def install_pygame_time_hooks():
 
 
 def install_display_hooks(controller):
-    """Swap pygame's flip/update so every finished frame passes through Prismatic."""
+    """Swap pygame's flip/update so every finished frame passes through Prizmathic."""
     original_flip = pygame.display.flip
     original_update = pygame.display.update
 
