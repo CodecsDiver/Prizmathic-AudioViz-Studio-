@@ -1,6 +1,6 @@
 [project]
 name = "prismatic"
-version = "0.5.2"
+version = "0.6.0"
 description = "Prizmathic: an audio visualizer studio that runs Python visualizers, with code-read sliders, music routing, GPU effects, and MP4 export"
 requires-python = ">=3.11"
 dependencies = [

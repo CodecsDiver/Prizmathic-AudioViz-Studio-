@@ -189,3 +189,36 @@ def main():
 if __name__ == "__main__":
     main()
 '''
+
+# Starting point for a new GPU visualizer (the code sidebar's "New GPU" button)
+NEW_GPU_VISUALIZER_TEMPLATE = '''"""My GPU visualizer: a starting point for a Prizmathic shader visualizer.
+
+Settings at the top become sliders. The PRISMATIC_SHADER code runs once per pixel, every frame:
+  point       the pixel's position: (0, 0) in the middle, y up, 1.0 = the canvas height
+  time        seconds of motion (follows pause / slow / fast)
+  aspect      canvas width / height        resolution   canvas size in pixels
+  spectrum(x) the song's level (0-1), low (0) to high (1) frequencies
+Return the pixel's color as vec3(red, green, blue), each 0-1.
+"""
+
+RING_COUNT = 6       # rings from the middle out
+SPEED = 1.0          # how fast they travel
+HUE = 300            # color (degrees)
+PULSE = 0.0          # route Kick hits here in the Audio Visualizer Editor
+
+PRISMATIC_SHADER = """
+// Hue in degrees, saturation and brightness 0-1, to a color
+vec3 hsv(float hue_degrees, float saturation, float brightness) {
+    vec3 channels = clamp(abs(mod(hue_degrees / 60.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+    return brightness * mix(vec3(1.0), channels, saturation);
+}
+
+vec3 visualize(vec2 point) {
+    float distance_from_middle = length(point);
+    float rings = 0.5 + 0.5 * sin(distance_from_middle * RING_COUNT * TAU - time * SPEED * 3.0);
+    float brightness = rings * (0.4 + PULSE * 0.6) * exp(-distance_from_middle * 1.5);
+    float bass = spectrum(0.1);
+    return hsv(HUE + distance_from_middle * 120.0, 0.7, brightness + bass * 0.3);
+}
+"""
+'''

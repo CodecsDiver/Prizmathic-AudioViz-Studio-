@@ -122,6 +122,14 @@ class MovieExporter(QObject):
     def poll_for_visualizer_frame(self):
         """Wait until the visualizer has drawn the frame we asked for."""
         bridge = self.bridge
+        if bridge.scan_result.adapter == "shader":
+            # GPU visualizers draw on the stage itself: nothing to wait for
+            if not bridge.shader_path:
+                self.fail("The GPU code has an error, so there's nothing to export.\n" + bridge.error_text)
+                return
+            self.poll_timer.stop()
+            self.render_stage()
+            return
         if bridge.process is None or bridge.process.poll() is not None:
             details = "\n".join(bridge.stderr_lines)[-600:]
             self.fail("The visualizer stopped during export." + (f"\n{details}" if details else ""))
@@ -142,6 +150,8 @@ class MovieExporter(QObject):
         bridge.live_values = final_values
         bridge.element_values = {name: value for name, value in final_values.items() if bridge.is_studio_name(name)}
         bridge.studio_spectrum = bridge.compute_studio_spectrum(self.baked, song_seconds) if self.baked is not None else []
+        if bridge.shader_path:
+            bridge.update_shader_inputs(final_values, self.baked, song_seconds)
         bridge.motion_seconds = song_seconds * bridge.speed
         bridge.motionChanged.emit()
         self.pending_grab = self.stage_item.grabToImage(QSize(self.width, self.height))

@@ -24,8 +24,9 @@ An audio visualizer studio that runs on your own machine. Load a visualizer, dro
 ## What it does
 
 **Visualizer tab**
-- **+** opens any pygame, matplotlib, turtle, or Pillow `.py` file and starts it instantly
-- 6 built-in audio-reactive visualizers ready to go
+- **+** opens any pygame, matplotlib, turtle, Pillow, or GPU `.py` file and starts it instantly
+- 11 built-in audio-reactive visualizers ready to go
+- **· GPU** visualizers run on your graphics card: smoothest playback, sharp at any canvas shape
 - Slower / Play / Pause / Faster / Restart (the music never slows down)
 - Sliders get built from the code itself, so you only get ones that actually do something
 - **Edit** to pick what each slider controls, set ranges, add or remove sliders
@@ -39,6 +40,9 @@ An audio visualizer studio that runs on your own machine. Load a visualizer, dro
   - **Steps**: jumps to the next value on every hit (color swaps on the beat)
   - Fire on every hit, every 2nd, or every 4th
 - Beat grid: route to **Beat**, **Every 2 beats**, or **Bar**, with BPM detection
+- **Stems**: split a song into drums, bass, vocals, and other, then route to just one part
+  - Route to **Vocals stem** and the visual only moves when someone's singing
+  - First split downloads the splitter (up to about 1 GB, one time only), then a 3-minute song takes a couple minutes
 - **Sync** slider to line the visuals up with your speakers
 
 **Studio tab** (no code)
@@ -59,7 +63,8 @@ An audio visualizer studio that runs on your own machine. Load a visualizer, dro
 
 **Code sidebar** (**</> Code**, top right)
 - Edit the running visualizer's code with syntax highlighting
-- Open, new, save (Ctrl+S), save & run, undo / redo
+- Open, new, **new GPU**, save (Ctrl+S), save & run, undo / redo
+- GPU code errors point at the exact line in your file
 - Pick your own syntax colors
 
 **Theme tab**
@@ -72,12 +77,16 @@ An audio visualizer studio that runs on your own machine. Load a visualizer, dro
 
 - Put settings at the top as `NAME = number`
 - Read them inside the code that runs every frame and they become live sliders
-- Supports pygame, matplotlib, turtle, and Pillow
+- Supports pygame, matplotlib, turtle, Pillow, and GPU shaders
+- GPU: put your code in a `PRISMATIC_SHADER` string with a `vec3 visualize(vec2 point)` function
+  - Settings, `time`, `aspect`, and `spectrum(0-1)` are all available inside it
+  - Hit **New GPU** in the code sidebar for a starter
 - Check `library/` and `examples/` for working examples
 
 ## Known limits
 
-- matplotlib, turtle, and Pillow run on the CPU, so expect 20-60 fps
+- matplotlib, turtle, and Pillow run on the CPU, so expect 20-60 fps (GPU visualizers don't have this limit)
+- Stem splitting needs [uv](https://docs.astral.sh/uv/) and works best on real recorded music
 - Beat grid assumes a steady tempo; Bar routes can land a beat off on songs with a kick on every beat
 - Check Find drops markers by ear
 - Mouse and keyboard aren't passed into visualizers

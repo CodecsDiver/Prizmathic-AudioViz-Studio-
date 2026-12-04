@@ -728,8 +728,44 @@ ApplicationWindow {
                     FrameView {
                         id: compositeFrameView
                         anchors.fill: parent
+                        visible: bridge.shaderSource === ""
                         fillMode: bridge.canvasFit
                         Component.onCompleted: bridge.attachFrameView(compositeFrameView)
+                    }
+                    // GPU visualizers: the file's shader draws straight onto the canvas, at its exact size
+                    Loader {
+                        anchors.fill: parent
+                        active: bridge.shaderSource !== ""
+                        sourceComponent: Component {
+                            ShaderEffect {
+                                // Four values per vec4 uniform, in the order the shader's settings were listed
+                                function packed(values, group) {
+                                    return Qt.vector4d(values[group * 4] ?? 0, values[group * 4 + 1] ?? 0,
+                                                       values[group * 4 + 2] ?? 0, values[group * 4 + 3] ?? 0)
+                                }
+                                readonly property var settingValues: bridge.shaderParameters
+                                readonly property var spectrumValues: bridge.shaderSpectrum
+                                fragmentShader: bridge.shaderSource
+                                property real time: bridge.motionSeconds
+                                property size resolution: Qt.size(width, height)
+                                property vector4d p0: packed(settingValues, 0)
+                                property vector4d p1: packed(settingValues, 1)
+                                property vector4d p2: packed(settingValues, 2)
+                                property vector4d p3: packed(settingValues, 3)
+                                property vector4d p4: packed(settingValues, 4)
+                                property vector4d p5: packed(settingValues, 5)
+                                property vector4d p6: packed(settingValues, 6)
+                                property vector4d p7: packed(settingValues, 7)
+                                property vector4d s0: packed(spectrumValues, 0)
+                                property vector4d s1: packed(spectrumValues, 1)
+                                property vector4d s2: packed(spectrumValues, 2)
+                                property vector4d s3: packed(spectrumValues, 3)
+                                property vector4d s4: packed(spectrumValues, 4)
+                                property vector4d s5: packed(spectrumValues, 5)
+                                property vector4d s6: packed(spectrumValues, 6)
+                                property vector4d s7: packed(spectrumValues, 7)
+                            }
+                        }
                     }
                 }
 
@@ -1425,7 +1461,7 @@ ApplicationWindow {
                             }
                             SoftLabel {
                                 Layout.fillWidth: true
-                                text: "Click one to run it. + opens any pygame, matplotlib, turtle, or Pillow .py file and starts it right away."
+                                text: "Click one to run it. · GPU ones run on the graphics card. + opens any pygame, matplotlib, turtle, Pillow, or GPU .py file and starts it right away."
                             }
                         }
                     }
@@ -2211,7 +2247,9 @@ ApplicationWindow {
                                         }
                                         Label {
                                             Layout.fillWidth: true
-                                            text: songEntry.modelData.status + (songEntry.modelData.isActive ? "  ·  playing song" : "")
+                                            text: songEntry.modelData.status
+                                                  + (songEntry.modelData.stems === "Ready" ? "  ·  stems ready" : songEntry.modelData.stems ? "  ·  " + songEntry.modelData.stems : "")
+                                                  + (songEntry.modelData.isActive ? "  ·  playing song" : "")
                                             elide: Text.ElideRight
                                             color: songEntry.modelData.status === "Baked" ? "#9fe6bf"
                                                    : songEntry.modelData.status.startsWith("Bake") ? "#ffb4a8" : window.theme.textSecondary
@@ -2231,6 +2269,18 @@ ApplicationWindow {
                                             enabled: !songEntry.modelData.status.startsWith("Baking")
                                             fontSize: 12
                                             onClicked: bridge.bakeSong(songEntry.modelData.path)
+                                        }
+                                        // Split into drums / bass / vocals / other so routes can follow one part of the mix
+                                        GlassButton {
+                                            readonly property string stemState: songEntry.modelData.stems
+                                            readonly property bool working: stemState.startsWith("Splitting") || stemState.startsWith("Baking stems") || stemState.startsWith("Setting up")
+                                            tip: stemState === "Ready" ? "Stems are split: pick Drums, Bass, Vocals, or Other stem as a route source"
+                                                 : stemState.startsWith("Stem split failed") ? stemState + " (click to try again)"
+                                                 : "Split this song into drums, bass, vocals, and other so routes can react to just one part. The first split downloads about 1 GB"
+                                            text: working ? "Splitting…" : stemState === "Ready" ? "Stems ✓" : "Stems"
+                                            enabled: !working && stemState !== "Ready"
+                                            fontSize: 12
+                                            onClicked: bridge.splitStems(songEntry.modelData.path)
                                         }
                                         ToolButton {
                                             ToolTip.visible: hovered
@@ -2994,8 +3044,13 @@ ApplicationWindow {
                         GlassButton {
                             text: "New"
                             ToolTip.visible: hovered
-                            ToolTip.text: "Start a new visualizer from a template"
+                            ToolTip.text: "Start a new pygame visualizer from a template"
                             onClicked: window.loadEditorText(bridge.newEditorFile())
+                        }
+                        GlassButton {
+                            text: "New GPU"
+                            tip: "Start a new GPU (shader) visualizer from a template: fastest, and sharp at any canvas size"
+                            onClicked: window.loadEditorText(bridge.newGpuEditorFile())
                         }
                         GlassButton {
                             text: "Running file"

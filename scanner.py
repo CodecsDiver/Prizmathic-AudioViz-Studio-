@@ -11,6 +11,7 @@ import ast
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
+import shader_visualizer
 import studio_elements
 
 # Adapters Prizmathic can run today. Key = library name found in the imports.
@@ -63,6 +64,8 @@ class ScanResult:
     studio_canvas: dict = field(default_factory=dict)
     studio_looks: list = field(default_factory=list)
     studio_timeline: dict = field(default_factory=dict)
+    shader_code: str = ""          # GPU visualizers: the PRISMATIC_SHADER code
+    shader_line: int = 0           # the .py line that code starts on (for error messages)
     error: str = ""
 
     def to_dict(self):
@@ -277,9 +280,14 @@ def scan_source(source_text, path="<memory>"):
         result.error = f"Syntax error on line {syntax_problem.lineno}: {syntax_problem.msg}"
         return result
 
-    # 1. Which adapter?
+    # 1. Which adapter? A PRISMATIC_SHADER string makes it a GPU visualizer, whatever it imports
     result.libraries = find_imported_libraries(tree)
+    shader_code, shader_line = shader_visualizer.find_shader_code(source_text)
+    if shader_code is not None:
+        result.adapter, result.shader_code, result.shader_line = "shader", shader_code, shader_line
     for library_name, adapter_name in SUPPORTED_ADAPTERS.items():
+        if result.adapter:
+            break
         if library_name in result.libraries:
             result.adapter = adapter_name
             break
@@ -311,8 +319,17 @@ def scan_source(source_text, path="<memory>"):
             result.tunables.append(Tunable(name=name, default=number, is_integer=is_integer, minimum=minimum,
                                            maximum=maximum, is_live=True, line_number=line_number, is_studio=True))
 
+    # GPU visualizers: a setting is used when the shader code mentions it, and it's always live (a uniform)
+    shader_settings = set(shader_visualizer.settings_used_by(shader_code, list(constants))) if shader_code is not None else set()
     for name, (number, line_number) in constants.items():
         if name in studio_specs:
+            continue
+        if shader_code is not None:
+            if name not in shader_settings or name.startswith(RESERVED_PREFIX):
+                continue
+            minimum, maximum = preset_ranges.get(name, suggest_range(name, number, isinstance(number, int)))
+            result.tunables.append(Tunable(name=name, default=number, is_integer=isinstance(number, int), minimum=minimum,
+                                           maximum=maximum, is_live=True, line_number=line_number))
             continue
         if name.startswith(RESERVED_PREFIX) or name in reassigned or name not in all_read_names:
             continue  # Prizmathic's own names, state variables, and unused numbers never become sliders
@@ -337,7 +354,7 @@ def scan_source(source_text, path="<memory>"):
                                            maximum=maximum, is_live=True, line_number=0, is_studio=True))
 
     # 3. Extras: the spectrum feed and the file's own preset
-    result.uses_spectrum = RESERVED_PREFIX + "SPECTRUM" in all_read_names
+    result.uses_spectrum = RESERVED_PREFIX + "SPECTRUM" in all_read_names or bool(shader_code and "spectrum" in shader_code)
     result.preset = read_preset(tree)
     return result
 

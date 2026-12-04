@@ -27,10 +27,12 @@ import audio_baker
 import scanner
 from audio_player import EQ_BANDS, AudioPlayer
 import routing
+import stems
+import shader_visualizer
 import studio_elements
 import timeline
 from exporter import MovieExporter
-from code_editor import DEFAULT_SYNTAX_COLORS, NEW_VISUALIZER_TEMPLATE, SYNTAX_COLOR_LABELS, PythonHighlighter
+from code_editor import DEFAULT_SYNTAX_COLORS, NEW_GPU_VISUALIZER_TEMPLATE, NEW_VISUALIZER_TEMPLATE, SYNTAX_COLOR_LABELS, PythonHighlighter
 from routing import DEFAULT_ROUTE_MODE, ROUTE_MODES, SLICE_COLOR_CYCLE, Router
 from settings import DEFAULT_THEME, SettingsStore, data_folder
 
@@ -56,6 +58,13 @@ def pretty_name(raw_name):
     return " ".join(word.capitalize() for word in raw_name.replace("-", "_").split("_") if word)
 
 
+def library_name(file_stem):
+    """'pulse_rings' -> 'Pulse Rings', 'pulse_rings_gpu' -> 'Pulse Rings · GPU'."""
+    if file_stem.endswith("_gpu"):
+        return pretty_name(file_stem[:-4]) + " · GPU"
+    return pretty_name(file_stem)
+
+
 def local_path(location):
     """Accept either a file:// URL from QML or a plain path."""
     return QUrl(location).toLocalFile() if location.startswith("file:") else location
@@ -77,6 +86,8 @@ class Bridge(QObject):
     liveChanged = Signal()
     bakeProgress = Signal(str, float)   # emitted from the bake thread
     bakeFinished = Signal(str, str)     # song path, error ('' when fine)
+    stemProgress = Signal(str, str)     # song path, status text (from the stem thread)
+    stemFinished = Signal(str, str)     # song path, error ('' when fine)
 
     def __init__(self):
         super().__init__()
@@ -102,6 +113,10 @@ class Bridge(QObject):
         self.speed = 1.0
         self.paused = False
         self.process = None
+        self.shader_path = ""            # GPU visualizers: the compiled shader the stage draws
+        self.shader_settings = []          # setting names in uniform order
+        self.shader_parameters = [0.0] * shader_visualizer.SETTING_SLOTS
+        self.shader_spectrum = [0.0] * shader_visualizer.SPECTRUM_BANDS
         self.stderr_lines = collections.deque(maxlen=40)
         self.frame_file_path = None
         self.frame_memory = None
@@ -115,7 +130,9 @@ class Bridge(QObject):
         self.slices = self.settings.get("slices")
         self.songs = [path for path in self.settings.get("songs") if Path(path).exists()]
         self.bake_status = {}         # song path -> "Baked" / "Baking 40%" / "Not baked" / error text
+        self.stem_status = {}         # song path -> "", "Splitting 42%", "Ready", "Stem split failed: ..."
         self.baked_spectra = {}       # song path -> BakedSpectrum
+        self.stem_spectra = {}        # song path -> {"Drums stem": BakedSpectrum, ...}
         self.live_values = {}
         self.slice_levels = {}        # slice name -> loudness (0-1), for the wheel and chips
         self.slice_signals = {}       # slice name -> {"level": .., "hits": ..}, for the routes
@@ -124,6 +141,7 @@ class Bridge(QObject):
         self.audio_message = ""
         for song_path in self.songs:
             self.bake_status[song_path] = "Baked" if self.bake_exists(song_path) else "Not baked"
+            self.stem_status[song_path] = "Ready" if stems.stems_are_ready(song_path) else ""
 
         # Code sidebar state
         self.editor_path = ""         # file open in the code editor ('' = new, unsaved)
@@ -137,6 +155,8 @@ class Bridge(QObject):
 
         self.bakeProgress.connect(self.on_bake_progress)
         self.bakeFinished.connect(self.on_bake_finished)
+        self.stemProgress.connect(self.on_stem_progress)
+        self.stemFinished.connect(self.on_stem_finished)
 
         # Timers: frames + audio every ~16 ms, fps counter, delayed restart, delayed save
         self.tick_count = 0
@@ -198,11 +218,11 @@ class Bridge(QObject):
 
     # ================= Library =================
     def get_library(self):
-        entries = [{"name": pretty_name(path.stem), "path": str(path), "isLibrary": True}
+        entries = [{"name": library_name(path.stem), "path": str(path), "isLibrary": True}
                    for path in sorted(LIBRARY_FOLDER.glob("*.py"))]
         for recent_path in self.settings.get("recentVisualizers"):
             if Path(recent_path).exists() and Path(recent_path).parent != LIBRARY_FOLDER:
-                entries.append({"name": pretty_name(Path(recent_path).stem), "path": recent_path, "isLibrary": False})
+                entries.append({"name": library_name(Path(recent_path).stem), "path": recent_path, "isLibrary": False})
         return entries
 
     library = Property("QVariantList", get_library, notify=libraryChanged)
@@ -314,6 +334,9 @@ class Bridge(QObject):
         if not self.visualizer_path or not self.scan_result or self.scan_result.error:
             return
         self.stop_visualizer()
+        if self.scan_result.adapter == "shader":
+            self.start_shader_visualizer()
+            return
         defaults = {name: tunable.default for name, tunable in self.tunables_by_name.items()}
         overrides = {name: value for name, value in self.base_values.items() if value != defaults.get(name)}
 
@@ -344,7 +367,10 @@ class Bridge(QObject):
             self.stderr_lines.append(line.rstrip())
 
     def stop_visualizer(self):
-        """Stop the runner process and free the frame file."""
+        """Stop the runner process and free the frame file (and drop any GPU visualizer)."""
+        if self.shader_path:
+            self.shader_path = ""
+            self.shaderChanged.emit()
         if self.process is not None:
             try:
                 self.process.stdin.close()
@@ -411,6 +437,8 @@ class Bridge(QObject):
             self.element_values = {name: value for name, value in final_values.items() if self.is_studio_name(name)}
             if self.process is not None:
                 self.send_frame_message(final_values, baked, song_seconds)
+            if self.shader_path:
+                self.update_shader_inputs(final_values, baked, song_seconds)
         self.studio_spectrum = self.compute_studio_spectrum(baked, song_seconds)
         self.motionChanged.emit()
 
@@ -431,6 +459,12 @@ class Bridge(QObject):
             for audio_slice in self.slices
         }
         signals.update(baked.beat_signals(song_seconds))
+        for stem_name, stem_spectrum in self.stem_spectra.get(self.player.song_path, {}).items():
+            signals[stem_name] = {
+                "level": stem_spectrum.slice_level(stems.STEM_LOW, stems.STEM_HIGH, song_seconds),
+                "hits": stem_spectrum.slice_hit(stems.STEM_LOW, stems.STEM_HIGH, song_seconds),
+                "count": stem_spectrum.slice_hit_count(stems.STEM_LOW, stems.STEM_HIGH, song_seconds),
+            }
         return signals
 
     def compute_final_values(self):
@@ -514,6 +548,9 @@ class Bridge(QObject):
     def update_fps(self):
         """Once a second: refresh the running status line."""
         self.frames_per_second, self.frames_this_second = self.frames_this_second, 0
+        if self.shader_path:
+            self.set_status("Paused" if self.paused else "Running on the GPU")
+            return
         if self.process is not None and self.frames_per_second > 0:
             state = "Paused" if self.paused else f"Running · {self.frames_per_second} fps"
             self.set_status(state)
@@ -692,6 +729,7 @@ class Bridge(QObject):
             "name": Path(path).stem,
             "path": path,
             "status": self.bake_status.get(path, "Not baked"),
+            "stems": self.stem_status.get(path, ""),
             "isActive": path == self.player.song_path,
         } for path in self.songs]
 
@@ -707,6 +745,7 @@ class Bridge(QObject):
                 continue
             self.songs.append(path)
             self.bake_status[path] = "Baked" if self.bake_exists(path) else "Not baked"
+            self.stem_status[path] = "Ready" if stems.stems_are_ready(path) else ""
             first_new_song = first_new_song or path
         self.settings.set("songs", self.songs)
         self.request_save()
@@ -737,7 +776,11 @@ class Bridge(QObject):
             self.request_save()
             if self.bake_status.get(path) == "Baked":
                 self.load_bake(path)
+            if stems.stems_are_ready(path):
+                self.stem_status[path] = "Ready"
+                self.load_stems(path)
         self.songsChanged.emit()
+        self.slicesChanged.emit()   # the route sources include this song's stems
         self.audioChanged.emit()
 
     @Slot(str)
@@ -774,6 +817,47 @@ class Bridge(QObject):
             self.baked_spectra[path] = audio_baker.BakedSpectrum(audio_baker.bake_file_path(path, data_folder() / "bakes"))
         except (OSError, ValueError, KeyError) as load_problem:
             self.bake_status[path] = f"Bake unreadable, bake again ({load_problem})"
+
+
+    # ================= Stems (drums / bass / vocals / other, split by Demucs) =================
+    @Slot(str)
+    def splitStems(self, path):
+        """Split the song into stems in the background, then bake each stem so routes can follow it."""
+        if self.stem_status.get(path, "").startswith(("Splitting", "Baking stems", "Setting up")):
+            return
+        self.stem_status[path] = "Setting up (first time downloads about 1 GB)"
+        self.songsChanged.emit()
+
+        def split_in_background():
+            try:
+                stems.split_and_bake(path, data_folder(), lambda status: self.stemProgress.emit(path, status))
+                self.stemFinished.emit(path, "")
+            except Exception as split_problem:  # show any failure in the song list
+                self.stemFinished.emit(path, str(split_problem))
+
+        threading.Thread(target=split_in_background, daemon=True).start()
+
+    def on_stem_progress(self, path, status):
+        self.stem_status[path] = status
+        self.songsChanged.emit()
+
+    def on_stem_finished(self, path, error):
+        if error:
+            self.stem_status[path] = f"Stem split failed: {error}"
+        else:
+            self.stem_status[path] = "Ready"
+            if path == self.player.song_path:
+                self.load_stems(path)
+                self.slicesChanged.emit()
+        self.songsChanged.emit()
+
+    def load_stems(self, path):
+        """Read the four stem bakes for this song."""
+        try:
+            self.stem_spectra[path] = {name: audio_baker.BakedSpectrum(bake_path)
+                                       for name, bake_path in stems.stem_bake_paths(path, data_folder()).items()}
+        except (OSError, ValueError, KeyError) as load_problem:
+            self.stem_status[path] = f"Stem split failed: couldn't read the stem bakes ({load_problem})"
 
     # ================= Audio controller =================
     def get_song_name(self):
@@ -974,6 +1058,8 @@ class Bridge(QObject):
         """What a route can listen to: the wheel slices, then the beat grid (when the song has one)."""
         sources = [{"name": audio_slice["name"], "color": audio_slice["color"], "isBeat": False} for audio_slice in self.slices]
         sources += [{"name": name, "color": "#f2f2f2", "isBeat": True} for name in routing.BEAT_SOURCES]
+        sources += [{"name": name, "color": stems.STEM_COLORS[name], "isBeat": False}
+                    for name in self.stem_spectra.get(self.player.song_path, {})]
         return sources
 
     routeSources = Property("QVariantList", get_route_sources, notify=slicesChanged)
@@ -1457,6 +1543,53 @@ class Bridge(QObject):
 
 
 
+
+    # ================= GPU visualizers (drawn by a shader on the stage) =================
+    shaderChanged = Signal()
+
+    def start_shader_visualizer(self):
+        """Compile the file's PRISMATIC_SHADER and hand it to the stage (no separate process needed)."""
+        setting_names = [tunable.name for tunable in self.scan_result.tunables if not tunable.is_studio]
+        self.shader_settings = shader_visualizer.settings_used_by(self.scan_result.shader_code, setting_names)
+        compiled_path, problem = shader_visualizer.compile_shader(
+            self.scan_result.shader_code, self.shader_settings, data_folder() / "shaders", self.scan_result.shader_line)
+        if problem:
+            self.shader_path = ""
+            self.error_text = problem
+            self.set_status("The GPU code has an error. Details below.", is_error=True)
+        else:
+            self.shader_path = compiled_path
+            self.error_text = ""
+            self.set_status("Running on the GPU")
+        self.update_shader_inputs(self.base_values, None, 0.0)
+        self.shaderChanged.emit()
+
+    def update_shader_inputs(self, final_values, baked, song_seconds):
+        """The shader's settings (with music routes applied) and the song's spectrum, for this frame."""
+        parameters = [0.0] * shader_visualizer.SETTING_SLOTS
+        for index, name in enumerate(self.shader_settings):
+            parameters[index] = float(final_values.get(name, self.base_values.get(name, 0.0)))
+        self.shader_parameters = parameters
+        if baked is not None and self.player.song_path and self.scan_result.uses_spectrum:
+            slice_ranges = [(audio_slice["low"], audio_slice["high"]) for audio_slice in self.slices]
+            self.shader_spectrum = [float(level) for level in baked.spectrum_feed(song_seconds, slice_ranges)]
+        else:
+            self.shader_spectrum = [0.0] * shader_visualizer.SPECTRUM_BANDS
+        self.frames_this_second += 1
+
+    def get_shader_source(self):
+        return QUrl.fromLocalFile(self.shader_path).toString() if self.shader_path else ""
+
+    def get_shader_parameters(self):
+        return self.shader_parameters
+
+    def get_shader_spectrum(self):
+        return self.shader_spectrum
+
+    shaderSource = Property(str, get_shader_source, notify=shaderChanged)
+    shaderParameters = Property("QVariantList", get_shader_parameters, notify=motionChanged)
+    shaderSpectrum = Property("QVariantList", get_shader_spectrum, notify=motionChanged)
+
     # ================= Undo / redo (Studio) =================
     historyChanged = Signal()
     studioValuesReplaced = Signal()   # undo, redo, or a loaded look changed many values at once
@@ -1634,6 +1767,14 @@ class Bridge(QObject):
         self.editor_message = "New file: use Save As to name it"
         self.editorChanged.emit()
         return NEW_VISUALIZER_TEMPLATE
+
+    @Slot(result=str)
+    def newGpuEditorFile(self):
+        """Start an unsaved new GPU (shader) visualizer from its template."""
+        self.editor_path = ""
+        self.editor_message = "New GPU file: use Save As to name it"
+        self.editorChanged.emit()
+        return NEW_GPU_VISUALIZER_TEMPLATE
 
     @Slot(str, result=bool)
     def saveEditorFile(self, text):
